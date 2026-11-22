@@ -1,5 +1,36 @@
 # AGENTS.md
 
+## Set up for a user
+
+Goal: the user's Python tooling can pin each agent skill name to the exact `SKILL.md` bytes it means, and refuse when they change. This is a library, so "working" means the check below runs with the project's own interpreter.
+
+1. Check what is present.
+   - Find the project that will call it (the folder with `pyproject.toml` or `requirements.txt`) and the skills folder to pin (folders that each hold a `SKILL.md`). If the user did not say, ask: "어느 프로젝트에 넣을까요, 그리고 스킬 폴더는 어디인가요? 폴더 위치를 알려주세요." Do not install into the system Python.
+   - `uv --version` prints a version. If not: `curl -LsSf https://astral.sh/uv/install.sh | sh`, then `export PATH="$HOME/.local/bin:$PATH"`.
+   - The project's interpreter is Python 3.9 or newer; no venv yet: `uv venv` in the project folder.
+2. Install into the project: `uv add skill-exposure-manifest` (uv-managed project) or `uv pip install skill-exposure-manifest` (plain venv). No dependencies.
+3. Prove it on a scratch tree, with the project's interpreter, so no real skills folder is touched:
+   ```sh
+   d=$(mktemp -d); mkdir -p $d/skills/demo; printf -- '---\nname: demo\ndescription: demo\n---\n' > $d/skills/demo/SKILL.md
+   python - "$d/skills" <<'PY'
+   import sys
+   from skill_exposure_manifest import derive_manifest, resolve_skill
+   m = derive_manifest(sys.argv[1])
+   print(len(m["entries"]), m["entries"][0]["canonical_name"], resolve_skill("demo", m, source_root=sys.argv[1])["canonical_name"])
+   try:
+       resolve_skill("DEMO", m, source_root=sys.argv[1])
+   except Exception as e:
+       print(type(e).__name__)
+   PY
+   rm -rf "$d"
+   ```
+   Success prints `1 demo demo`, then `ExposureManifestError` (names match exactly, never case-folded).
+4. Then point `derive_manifest` at the user's real skills folder, and read the manifest back with the user before wiring it into anything. A policy file (tiers, aliases) is the user's decision; the format is in README.md "Policy file".
+5. If it fails, in this order:
+   - `ModuleNotFoundError: skill_exposure_manifest`: the check ran with a different interpreter than the install.
+   - `externally-managed-environment` from pip: you used the system Python; use the project's venv.
+   - `ExposureManifestError` on a real folder: a symlinked `SKILL.md`, a path that escapes the root or a backslash path; the message names it. Fix the tree, do not loosen the check.
+
 ## Layout
 
 - `src/skill_exposure_manifest/core.py`: the whole library — path validation, discovery, hashing, manifest
