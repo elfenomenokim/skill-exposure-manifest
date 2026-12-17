@@ -1,0 +1,16 @@
+{
+  "name": "skill-exposure-manifest",
+  "sentence": "A Python library that binds skill names and aliases to the exact SKILL.md bytes the runtime resolved.",
+  "tag": "PYTHON",
+  "terminal": [
+    "resolve_canonical_skill(\"ATLAS-FLOW\", …)",
+    "ExposureManifestError:",
+    "  unknown skill or alias:",
+    "  'ATLAS-FLOW'"
+  ],
+  "flow": [
+    "Skills folder and policy file",
+    "Name bound to path and SHA-256",
+    "Same bytes load, others refused"
+  ]
+}
