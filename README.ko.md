@@ -20,12 +20,12 @@ Python 3.9+
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/elfenomenokim/skill-exposure-manifest/main/docs/diagrams/exposure.ko.dark.svg">
-    <img src="https://raw.githubusercontent.com/elfenomenokim/skill-exposure-manifest/main/docs/diagrams/exposure.ko.light.svg" width="760" alt="왼쪽: 목록이 없으면 폴더 이름이 바뀌거나 링크로 바꿔치기됐을 때 엉뚱한 SKILL.md를 조용히 읽음. 오른쪽: 목록 항목의 경로와 SHA-256으로 파일을 다시 읽어 같으면 그 파일을 읽고, 다르면 이유를 대며 거부">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/elfenomenokim/skill-exposure-manifest/main/docs/diagrams/exposure.ko.dark.png">
+    <img src="https://raw.githubusercontent.com/elfenomenokim/skill-exposure-manifest/main/docs/diagrams/exposure.ko.light.png" width="560" alt="에이전트가 release-notes 스킬을 찾습니다. 폴더 이름으로 찾으면 바뀐 파일을 아무도 모른 채 엉뚱한 스킬을 불러옵니다. 매니페스트로 찾으면 파일을 다시 읽어 지문이 같으면 불러오고 다르면 거부합니다.">
   </picture>
 </p>
 
-**스킬 이름이 정확히 어느 `SKILL.md`를 가리키는지 고정해 두는 라이브러리입니다.** Claude Code나 Codex 같은 에이전트는 `atlas-flow` 같은 스킬 이름을 보고 그 폴더의 `SKILL.md`를 읽습니다. 폴더 이름이 바뀌거나 파일이 링크로 바꿔치기되면, 에이전트는 엉뚱한 파일을 읽거나 없는 스킬을 부릅니다. 그래도 겉으로는 성공한 것처럼 보입니다.
+**스킬 이름이 정확히 어느 `SKILL.md`를 가리키는지 고정해 두는 라이브러리입니다.** Claude Code나 Codex 같은 에이전트는 `release-notes` 같은 스킬 이름을 보고 그 폴더의 `SKILL.md`를 읽습니다. 폴더 이름이 바뀌거나 파일이 링크로 바꿔치기되면, 에이전트는 엉뚱한 파일을 읽거나 없는 스킬을 부릅니다. 그래도 겉으로는 성공한 것처럼 보입니다.
 
 - **목록 만들기:** 스킬 폴더와 정책 파일에서 "이 이름(과 별칭)은 이 파일, 내용 지문은 이것"이라는 목록을 만듭니다.
 - **부를 때 확인:** 이름을 정확히 받아 파일을 다시 읽고, 지문이 다르거나 이름이 겹치거나 링크로 바뀌었으면 이유를 대며 거부합니다.
@@ -43,23 +43,34 @@ Python 3.9 이상, 의존성 없음. macOS arm64 · Python 3.12에서 확인했�
 
 ## 빠른 시작
 
+`skills/`에 스킬이 두 개 있고, 아래 정책 파일에는 하나만 적은 예입니다.
+
 ```python
-from skill_exposure_manifest import canonical_policy_manifest, resolve_canonical_skill
+from skill_exposure_manifest import canonical_policy_manifest, resolve_canonical_skill, resolve_skill, unlisted_skills
 
 manifest, bound = canonical_policy_manifest("skills", "skills/policy.json")
-print(len(manifest["entries"]))          # 64
 print(manifest["entries"][0])
-# {'canonical_name': 'amaranth', 'aliases': [], 'source': {'path': 'amaranth/SKILL.md', 'sha256': '...'}, 'runtime_policy': {'tier': 1, 'model_visible': True}}
+# {'canonical_name': 'release-notes', 'aliases': ['changelog'], 'source': {'path': 'release-notes/SKILL.md', 'sha256': 'e5364abf...'}, 'runtime_policy': {'tier': 1, 'model_visible': True}}
 
-print(resolve_canonical_skill("feno-source", project_root="skills", policy_path="skills/policy.json"))
-# {'name': 'atlas-browser', 'query': 'feno-source', 'source_path': '.../atlas-browser/SKILL.md', 'omitted': False}
+print(resolve_canonical_skill("changelog", project_root="skills", policy_path="skills/policy.json"))
+# {'name': 'release-notes', 'query': 'changelog', 'source_path': '.../release-notes/SKILL.md', 'source': {'path': '.../release-notes/SKILL.md'}, 'omitted': False}
+
+print(unlisted_skills("skills", "skills/policy.json"))
+# ['code-review']
 ```
 
 별칭은 정식 항목으로 이어집니다. 대소문자가 다르거나, 일부만 같거나, 철자가 비슷한 이름은 이어지지 않습니다.
 
 ```python
-resolve_canonical_skill("ATLAS-FLOW", project_root="skills", policy_path="skills/policy.json")
-# ExposureManifestError: unknown skill or alias: 'ATLAS-FLOW'
+resolve_canonical_skill("Release-Notes", project_root="skills", policy_path="skills/policy.json")
+# ExposureManifestError: unknown skill or alias: 'Release-Notes'
+```
+
+매니페스트를 만든 뒤 바뀐 파일은 거부합니다.
+
+```python
+resolve_skill("changelog", manifest, source_root="skills")
+# ExposureManifestError: manifest entry 0 source digest is stale: release-notes/SKILL.md
 ```
 
 ## 왜 필요한가
@@ -98,19 +109,24 @@ resolve_canonical_skill("ATLAS-FLOW", project_root="skills", policy_path="skills
 {"name": ..., "query": ..., "source_path": ..., "source": {"path": ...}, "omitted": bool}
 ```
 
+### `unlisted_skills(project_root, policy_path)`
+
+등록하지도 제외하지도 않은 스킬 폴더를 알려 줍니다.
+
 ### 정책 파일
 
 ```json
 {
-  "schema": "cch-skill-exposure-manifest/1",
+  "schema": "cch-skill-exposure-policy/2",
   "registrations": [
     {
-      "canonical_name": "atlas-browser",
-      "aliases": ["feno-source"],
-      "source_path": "atlas-browser/SKILL.md",
+      "canonical_name": "release-notes",
+      "aliases": ["changelog"],
+      "source_path": "release-notes/SKILL.md",
       "runtime_policy": {"tier": 1, "model_visible": true}
     }
-  ]
+  ],
+  "exclusions": []
 }
 ```
 
@@ -128,16 +144,16 @@ resolve_canonical_skill("ATLAS-FLOW", project_root="skills", policy_path="skills
 | --- | --- | --- |
 | `canonical_policy_manifest`, 등록 64개 | 97ms | 119ms |
 | `resolve_canonical_skill`, 정확한 이름 하나 | 82ms | 119ms |
-| 같은 호출, `'ATLAS-FLOW'` | 거부, `unknown skill or alias` | |
+| 같은 호출, `'Release-Notes'` | 거부, `unknown skill or alias` | |
 
 두 호출 모두 정식 원본 64개의 바이트를 읽고 해시합니다. 그래서 한 번 해석하는 비용이 매니페스트를 만드는 비용과 같습니다. 시작할 때 여러 이름을 해석한다면 한 번 만들어 두고 그 매니페스트로 `resolve_skill`을 부르십시오.
 
 ## 한계
 
 - POSIX 경로 규칙만 씁니다. 역슬래시는 모든 플랫폼에서 거부합니다. 만들 때와 다른 호스트에서 매니페스트의 뜻이 달라지지 않게 하려는 것입니다.
-- 스키마 문자열은 `cch-skill-exposure-manifest/1`이고, 이 릴리스는 그 하나를 읽습니다.
+- 정책 파일의 스키마는 `cch-skill-exposure-policy/1`이나 `/2`여야 합니다(`/2`에는 `exclusions`가 있습니다). 매니페스트에는 `cch-skill-exposure-manifest/1`이 적힙니다.
 - 캐시가 없습니다. 모든 해석이 묶인 바이트를 다시 읽습니다. 반복문에서 느리면 시작 시점에 한 번 만드십시오.
-- Linux와 Windows에서는 실행해 보지 않았습니다.
+- Linux와 Windows에서는 자동 테스트로만 확인했고 실제로 써 보지는 않았습니다.
 
 ## 자주 묻는 질문
 

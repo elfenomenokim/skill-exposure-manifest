@@ -18,12 +18,12 @@ A Python library that binds skill names and aliases to the exact `SKILL.md` byte
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/elfenomenokim/skill-exposure-manifest/main/docs/diagrams/exposure.dark.svg">
-    <img src="https://raw.githubusercontent.com/elfenomenokim/skill-exposure-manifest/main/docs/diagrams/exposure.light.svg" width="760" alt="Left: without a manifest, a renamed folder or a swapped link makes the agent load the wrong SKILL.md silently. Right: the manifest entry's path and SHA-256 are re-checked; the same bytes load, anything else is refused with the reason">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/elfenomenokim/skill-exposure-manifest/main/docs/diagrams/exposure.dark.png">
+    <img src="https://raw.githubusercontent.com/elfenomenokim/skill-exposure-manifest/main/docs/diagrams/exposure.light.png" width="560" alt="An agent asks for the skill release-notes. By folder name, a swapped file goes unnoticed and the wrong skill loads. With the manifest the file is read again: the same fingerprint loads, a changed one is refused.">
   </picture>
 </p>
 
-**A library that pins each skill name to the exact `SKILL.md` it means.** Agents such as Claude Code and Codex read a skill's `SKILL.md` by its name, like `atlas-flow`. When a folder is renamed or the file is swapped for a link, the agent reads the wrong file or calls a skill that is gone, and it still looks like success.
+**A library that pins each skill name to the exact `SKILL.md` it means.** Agents such as Claude Code and Codex read a skill's `SKILL.md` by its name, like `release-notes`. When a folder is renamed or the file is swapped for a link, the agent reads the wrong file or calls a skill that is gone, and it still looks like success.
 
 - **Build the list:** from the skills folder and a policy file, record "this name (and its aliases) is this file, with this content hash".
 - **Check on use:** take the exact name, re-read the file, and refuse with the reason when the hash changed, a name collides, or the path became a link.
@@ -41,23 +41,34 @@ Python 3.9+. No dependencies. Verified on macOS arm64 with Python 3.12.
 
 ## Quick start
 
+With two skills in `skills/`, one of them named in the policy file below:
+
 ```python
-from skill_exposure_manifest import canonical_policy_manifest, resolve_canonical_skill
+from skill_exposure_manifest import canonical_policy_manifest, resolve_canonical_skill, resolve_skill, unlisted_skills
 
 manifest, bound = canonical_policy_manifest("skills", "skills/policy.json")
-print(len(manifest["entries"]))          # 64
 print(manifest["entries"][0])
-# {'canonical_name': 'amaranth', 'aliases': [], 'source': {'path': 'amaranth/SKILL.md', 'sha256': '...'}, 'runtime_policy': {'tier': 1, 'model_visible': True}}
+# {'canonical_name': 'release-notes', 'aliases': ['changelog'], 'source': {'path': 'release-notes/SKILL.md', 'sha256': 'e5364abf...'}, 'runtime_policy': {'tier': 1, 'model_visible': True}}
 
-print(resolve_canonical_skill("feno-source", project_root="skills", policy_path="skills/policy.json"))
-# {'name': 'atlas-browser', 'query': 'feno-source', 'source_path': '.../atlas-browser/SKILL.md', 'omitted': False}
+print(resolve_canonical_skill("changelog", project_root="skills", policy_path="skills/policy.json"))
+# {'name': 'release-notes', 'query': 'changelog', 'source_path': '.../release-notes/SKILL.md', 'source': {'path': '.../release-notes/SKILL.md'}, 'omitted': False}
+
+print(unlisted_skills("skills", "skills/policy.json"))
+# ['code-review']
 ```
 
 An alias resolves to its canonical entry. A name that differs in case, a substring, or a near spelling does not:
 
 ```python
-resolve_canonical_skill("ATLAS-FLOW", project_root="skills", policy_path="skills/policy.json")
-# ExposureManifestError: unknown skill or alias: 'ATLAS-FLOW'
+resolve_canonical_skill("Release-Notes", project_root="skills", policy_path="skills/policy.json")
+# ExposureManifestError: unknown skill or alias: 'Release-Notes'
+```
+
+A file that changed after the manifest was made is refused:
+
+```python
+resolve_skill("changelog", manifest, source_root="skills")
+# ExposureManifestError: manifest entry 0 source digest is stale: release-notes/SKILL.md
 ```
 
 ## Why
@@ -96,19 +107,24 @@ Resolves one name or alias to its canonical source file and reports whether the 
 {"name": ..., "query": ..., "source_path": ..., "source": {"path": ...}, "omitted": bool}
 ```
 
+### `unlisted_skills(project_root, policy_path)`
+
+Lists the skill folders that are neither registered nor excluded.
+
 ### Policy file
 
 ```json
 {
-  "schema": "cch-skill-exposure-manifest/1",
+  "schema": "cch-skill-exposure-policy/2",
   "registrations": [
     {
-      "canonical_name": "atlas-browser",
-      "aliases": ["feno-source"],
-      "source_path": "atlas-browser/SKILL.md",
+      "canonical_name": "release-notes",
+      "aliases": ["changelog"],
+      "source_path": "release-notes/SKILL.md",
       "runtime_policy": {"tier": 1, "model_visible": true}
     }
-  ]
+  ],
+  "exclusions": []
 }
 ```
 
@@ -126,16 +142,16 @@ Measured on 2026-11-19 on macOS arm64 (M5 Pro), Python 3.12.8, from `docs/bench/
 | --- | --- | --- |
 | `canonical_policy_manifest`, 64 registrations | 97 ms | 119 ms |
 | `resolve_canonical_skill`, one exact name | 82 ms | 119 ms |
-| Same, `'ATLAS-FLOW'` | refused, `unknown skill or alias` | |
+| Same, `'Release-Notes'` | refused, `unknown skill or alias` | |
 
 Both calls read and hash all 64 canonical sources, which is why one resolution costs a full derive. A runtime that resolves many names per start should derive once and call `resolve_skill` against the returned manifest.
 
 ## Limits
 
 - POSIX path rules only. Backslashes are refused on every platform so a manifest cannot change meaning between hosts.
-- The schema string is `cch-skill-exposure-manifest/1`; this release reads that one.
+- A policy file needs the schema `cch-skill-exposure-policy/1` or `/2` (`/2` adds `exclusions`). The manifest itself carries `cch-skill-exposure-manifest/1`.
 - No cache. Every resolve re-reads the bound bytes by design. If that is too slow for your loop, derive once per start.
-- Linux and Windows have not been exercised.
+- Linux and Windows are exercised only by the test workflow, not in daily use.
 
 ## FAQ
 

@@ -1,0 +1,67 @@
+{
+ "out": "exposure{ko}.{theme}",
+ "width": 560,
+ "accent": ["#2F4BB0", "#A3B4F5"],
+ "stack": [
+  {
+   "text": ["An agent asks for “release-notes”", "에이전트가 “release-notes”를 찾음"],
+   "strong": true
+  },
+  {
+   "cols": [
+    [
+     {
+      "text": ["by folder name", "폴더 이름으로"]
+     },
+     {
+      "box": ["The file was swapped", "파일이 바뀌어 있음"],
+      "note": ["nobody notices", "아무도 모름"]
+     },
+     {
+      "arrow": ""
+     },
+     {
+      "box": ["Wrong skill", "엉뚱한 스킬"],
+      "note": ["and it looks fine", "그런데 멀쩡해 보임"],
+      "look": "dashed"
+     }
+    ],
+    [
+     {
+      "text": ["with the manifest", "매니페스트로"]
+     },
+     {
+      "box": ["Read the file again", "파일을 다시 읽음"],
+      "note": ["same fingerprint?", "지문이 그대로인가"],
+      "look": "soft"
+     },
+     {
+      "cols": [
+       [
+        {
+         "arrow": ""
+        },
+        {
+         "box": ["Same", "같음"],
+         "note": ["it loads", "불러옴"],
+         "look": "accent"
+        }
+       ],
+       [
+        {
+         "arrow": ""
+        },
+        {
+         "box": ["Changed", "다름"],
+         "note": ["refused", "거부함"],
+         "look": "dashed"
+        }
+       ]
+      ],
+      "gap": 12
+     }
+    ]
+   ]
+  }
+ ]
+}
