@@ -139,7 +139,7 @@ def _read_source(path: Path, *, label: str) -> tuple[bytes, str]:
 
 def _frontmatter_name(data: bytes, *, label: str) -> str:
     try:
-        text = data.decode("utf-8")
+        text = data.decode("utf-8-sig")  # Windows editors may add a byte-order mark
     except UnicodeDecodeError as exc:
         _fail(f"{label} is not UTF-8: {exc}")
     lines = text.splitlines()
@@ -253,14 +253,15 @@ def _check_name_collisions(entries: list[dict[str, Any]]) -> None:
     seen: dict[str, str] = {}
     for entry in entries:
         canonical = entry["canonical_name"]
-        owner = f"canonical name {canonical!r}"
+        where = entry["source"]["path"]
+        owner = f"canonical name {canonical!r} in {where}"
         if canonical in seen:
             _fail(
                 f"duplicate skill name {canonical!r}: {seen[canonical]} and {owner}"
             )
         seen[canonical] = owner
         for alias in entry["aliases"]:
-            owner = f"alias {alias!r} for {canonical!r}"
+            owner = f"alias {alias!r} for {canonical!r} in {where}"
             if alias in seen:
                 _fail(
                     f"duplicate skill name or alias {alias!r}: "
@@ -597,6 +598,8 @@ def canonical_policy_manifest(
         _fail("exposure policy registrations must be a list")
 
     bound: dict[str, Path] = {}
+    relatives: dict[str, str] = {}
+    snapshot_registrations: list[Any] = []
     with tempfile.TemporaryDirectory(prefix="skill-exposure-canonical-") as temporary:
         snapshot = Path(temporary)
         for index, registration in enumerate(registrations):
@@ -626,7 +629,16 @@ def canonical_policy_manifest(
             destination.parent.mkdir()
             destination.write_bytes(data)
             bound[name] = source
-        manifest = derive_manifest(snapshot, registrations)
+            relatives[name] = relative
+            # The snapshot holds every skill at <name>/SKILL.md, whatever the
+            # project layout. A declared path that was not usable stays as it is,
+            # so it is still refused.
+            if declared in (None, relative):
+                registration = {**registration, "source_path": f"{name}/SKILL.md"}
+            snapshot_registrations.append(registration)
+        manifest = derive_manifest(snapshot, snapshot_registrations)
+    for entry in manifest["entries"]:
+        entry["source"]["path"] = relatives[entry["canonical_name"]]
     taken = {entry["canonical_name"] for entry in manifest["entries"]}
     for entry in manifest["entries"]:
         taken.update(entry["aliases"])

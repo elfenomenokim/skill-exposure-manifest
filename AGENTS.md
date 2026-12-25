@@ -25,7 +25,7 @@ Goal: the user's Python tooling can pin each agent skill name to the exact `SKIL
    rm -rf "$d"
    ```
    Success prints `1 demo demo`, then `ExposureManifestError` (names match exactly, never case-folded).
-4. Then point `derive_manifest` at the user's real skills folder, and read the manifest back with the user before wiring it into anything. A policy file (tiers, aliases) is the user's decision; the format is in README.md "Policy file".
+4. Then point `derive_manifest` at the user's real skills folder, and read the manifest back with the user before wiring it into anything. A policy file (tiers, aliases) is the user's decision; the format is in `docs/reference.md` "Policy file".
 5. If it fails, in this order:
    - `ModuleNotFoundError: skill_exposure_manifest`: the check ran with a different interpreter than the install.
    - `externally-managed-environment` from pip: you used the system Python; use the project's venv.

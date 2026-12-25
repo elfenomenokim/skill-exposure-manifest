@@ -274,3 +274,19 @@ def test_policy_schema_one_still_reads(skills: Path) -> None:
     )
     with pytest.raises(ExposureManifestError, match="schema is not supported"):
         unlisted_skills(skills, unsupported)
+
+
+def test_a_declared_layout_and_a_byte_order_mark_resolve(tmp_path: Path) -> None:
+    source = write_skill(tmp_path, "team/release", "release-notes")
+    path = tmp_path / source
+    path.write_bytes(b"\xef\xbb\xbf" + path.read_bytes())
+    policy = write_policy(tmp_path, [registration("release-notes", source)])
+
+    manifest, bound = canonical_policy_manifest(tmp_path, policy)
+
+    assert manifest["entries"][0]["source"]["path"] == source
+    assert bound["release-notes"] == path.resolve()
+    assert resolve_skill("release-notes", manifest, source_root=tmp_path)
+    assert resolve_canonical_skill(
+        "release-notes", project_root=tmp_path, policy_path=policy
+    )["source_path"] == str(path.resolve())

@@ -4,7 +4,20 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.2.1] - 2026-12-26
+
+### Fixed
+
+- `canonical_policy_manifest` and `resolve_canonical_skill` now work when `source_path` is somewhere other than
+  `<name>/SKILL.md`. Before, they refused it as missing. The manifest records the project path, and
+  `source_path` can be left out of a policy file.
+- A `SKILL.md` saved with a byte-order mark is no longer refused as having no front matter.
+- A duplicate name or alias now says which two files claim it.
+
+### Changed
+
+- README rewritten in English and Korean; functions, policy format, limits and measurements moved to
+  `docs/reference.md` and `docs/ko/reference.md`. A claim that no other tool checks skill contents was removed.
 
 ## [0.2.0] - 2026-11-20
 

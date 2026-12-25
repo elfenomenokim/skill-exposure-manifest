@@ -1,12 +1,12 @@
 {
   "name": "skill-exposure-manifest",
-  "sentence": "A Python library that binds skill names and aliases to the exact SKILL.md bytes the runtime resolved.",
+  "sentence": "Let your program refuse a skill that changed after you read it.",
   "tag": "PYTHON",
   "terminal": [
-    "resolve_canonical_skill(\"Release-Notes\", …)",
-    "ExposureManifestError:",
-    "  unknown skill or alias:",
-    "  'Release-Notes'"
+    "$ python3 try.py",
+    "release-notes/SKILL.md",
+    "refused: manifest entry 0",
+    "  source digest is stale"
   ],
   "flow": [
     "Skills folder and policy file",

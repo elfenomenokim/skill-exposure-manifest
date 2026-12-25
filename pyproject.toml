@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "skill-exposure-manifest"
-version = "0.2.0"
-description = "A Python library that binds skill names and aliases to their SKILL.md source bytes, so a runtime resolves only exact, verified names."
+version = "0.2.1"
+description = "Python library that pins agent skills: record each SKILL.md name, alias and SHA-256, then refuse to load one that changed. For Claude Code and Codex skills."
 readme = "README.md"
 requires-python = ">=3.9"
 license = "MIT"
